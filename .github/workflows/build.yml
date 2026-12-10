@@ -25,3 +25,20 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Run end-to-end tests
         run: docker compose -f tests/e2e/compose.yaml run --rm e2e
+  e2e-musescore4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the MuseScore 4.7.8 image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: tests/e2e/Dockerfile.musescore4
+          load: true
+          tags: fingering-diagram-e2e-musescore4
+          cache-from: type=gha,scope=musescore4
+          cache-to: type=gha,mode=max,scope=musescore4
+      - name: Run end-to-end tests
+        run: docker compose -f tests/e2e/compose.yaml run --rm e2e-musescore4

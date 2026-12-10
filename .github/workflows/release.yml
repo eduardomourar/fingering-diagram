@@ -31,8 +31,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ steps.release.outputs.tag_name }}
         run: |
-          sed -i "s/__VERSION__/${TAG_NAME:v*}/" fingeringdiagram.qml
-          zip fingering-diagram-${TAG_NAME}.zip fingeringdiagram.qml LICENSE README.md
+          mkdir -p fingeringdiagram
+          cp fingeringdiagram.qml fingeringdiagram.png LICENSE README.md fingeringdiagram/
+          zip -r fingering-diagram-${TAG_NAME}.zip fingeringdiagram
           gh release upload ${TAG_NAME} fingering-diagram-${TAG_NAME}.zip
 
   label:
