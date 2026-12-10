@@ -1,0 +1,13 @@
+# End-to-end tests against a headless MuseScore 3.6.2 (x86_64; emulated on arm64 hosts).
+#
+#   docker compose run --rm --build e2e
+services:
+  e2e:
+    image: fingering-diagram-e2e
+    platform: linux/amd64
+    build:
+      context: ../..
+      dockerfile: tests/e2e/Dockerfile
+    volumes:
+      - ../..:/src:ro
+    command: python3 /src/tests/e2e/scenarios.py /src
