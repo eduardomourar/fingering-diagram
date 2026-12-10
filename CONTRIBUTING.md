@@ -11,7 +11,8 @@ To help build the proper fingering diagrams, you should consider:
 
 The end-to-end tests run the plugin in a real, headless MuseScore inside Docker and check the
 result: the diagrams for [sample.mscx](./sample.mscx) match the reference made with MuseScore 3,
-the warning messages appear when they should, and every diagram is drawn in an SVG export. CI runs both on every pull request.
+the warning messages appear when they should, a run that fails halfway leaves the score unchanged,
+and every diagram is drawn in an SVG export. CI runs both on every pull request.
 
 ```sh
 docker compose -f tests/e2e/compose.yaml run --rm --build e2e             # MuseScore 3.6.2 (x86_64; emulated on ARM hosts, slower)

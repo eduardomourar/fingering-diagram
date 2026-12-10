@@ -31,6 +31,7 @@ MS4_URI = "musescore://extensions/v1/fingeringdiagram/fingeringdiagram.qml"
 MS4_LOG_DIR = os.path.expanduser("~/.local/share/MuseScore/MuseScore4/logs")
 TIMEOUT = 600
 MESSAGE_MARK = "FDTEST-MESSAGE:"
+ROLLBACK_MARK = "FDTEST-ROLLBACK"
 
 failures = []
 
@@ -66,9 +67,11 @@ def inject(code, anchor, addition):
     return code.replace(anchor, anchor + addition)
 
 
-def instrumented_plugin(src, dst):
+def instrumented_plugin(src, dst, fail_on_second_staff=False):
     """Write a copy of the plugin that logs the title of every message window it
-    opens. console.error is the only console level MuseScore 4 writes to its log."""
+    opens. console.error is the only console level MuseScore 4 writes to its log.
+    With fail_on_second_staff, rendering throws after the first staff got its
+    fingerings, to check that the half-applied command is rolled back."""
     with open(src, encoding="utf-8") as f:
         code = f.read()
     code = inject(
@@ -76,6 +79,13 @@ def instrumented_plugin(src, dst):
         "\t\tmessageWindow.show();\n",
         f"\t\tconsole.error('{MESSAGE_MARK}' + messageWindow.title);\n",
     )
+    if fail_on_second_staff:
+        code = inject(
+            code,
+            "\t\t\t\tstaffChanged += 1;\n",
+            f"\t\t\t\tif (staffChanged == 2) {{ console.error('{ROLLBACK_MARK}'); "
+            f"throw new Error('{ROLLBACK_MARK}'); }}\n",
+        )
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     with open(dst, "w", encoding="utf-8") as f:
         f.write(code)
@@ -230,6 +240,24 @@ def scenario_outdated_font(plugin, fixtures):
     )
 
 
+def scenario_rollback(src, plugin, fixtures):
+    print("Rendering fails halfway: the score is left unchanged")
+    instrumented_plugin(src, plugin, fail_on_second_staff=True)
+    try:
+        code, out, _, _, output = run_plugin(
+            plugin, f"{fixtures}/sample-clean.mscx", "rollback"
+        )
+    finally:
+        instrumented_plugin(src, plugin)
+    check("MuseScore exits 0", code == 0, f"exit {code}")
+    check("rendering failed on the second staff", ROLLBACK_MARK in output)
+    check(
+        "no fingerings left in the score",
+        os.path.exists(out) and count_fingerings(out) == 0,
+        str(count_fingerings(out)) if os.path.exists(out) else "no output",
+    )
+
+
 def scenario_g_xaphoon(plugin, fixtures, ms4_output):
     print("G xaphoon (MuseScore 4 id g-xaphoon): diagrams transposed by 5 semitones")
     xaphoon = "8"
@@ -298,6 +326,7 @@ def main(src):
     scenario_unsupported(plugin, fixtures)
     scenario_font_missing(plugin, fixtures)
     scenario_outdated_font(plugin, fixtures)
+    scenario_rollback(f"{src}/fingeringdiagram.qml", plugin, fixtures)
     if output:
         if MUSESCORE == "4":
             scenario_g_xaphoon(plugin, fixtures, output)

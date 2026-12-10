@@ -670,11 +670,14 @@ MuseScore {
 
 		// MuseScore 4 needs score changes wrapped in a command (also enables undo)
 		var staffChanged = 0;
+		var ok = false;
 		curScore.startCmd('Add fingering diagrams');
 		try {
 			staffChanged = renderStaves(cursor, startStaff, endStaff, endTick, fullScore, elementType, supportFingeringElement, staffFound);
+			ok = true;
 		} finally {
-			curScore.endCmd();
+			// Roll back instead of committing a half-applied change if rendering failed
+			curScore.endCmd(!ok);
 		}
 		return { staffFound: staffFound, staffChanged: staffChanged };
 	}
