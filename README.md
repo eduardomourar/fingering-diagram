@@ -1,6 +1,7 @@
-# Fingering Diagram plugin for MuseScore 3.x
+# Fingering Diagram plugin for MuseScore 3.x and 4.x
 
-Fingering Diagram Plugin for MuseScore 3.x is a tool to create scores with instrument fingering diagrams.
+Fingering Diagram Plugin for MuseScore is a tool to create scores with instrument fingering diagrams.
+It works with MuseScore 3.2.1 and newer, including MuseScore Studio 4.x.
 
 ## Introduction
 This is a plugin that automatically adds fingering diagram/chart for different musical instruments (initially for windwood) to the score. Note that if the staff instrument is not wind (`wind.*`) or brass (`brass.*`) then no fingering will be applied. Those are the instruments currently supported:
@@ -15,15 +16,44 @@ This is a plugin that automatically adds fingering diagram/chart for different m
 * Clarinet (wind.reed.clarinet)
 
 ## Installation
-* If using MuseScore version 3 then download the [plugin](https://github.com/eduardomourar/fingering-diagram/archive/master.zip) and unzip it.
 
-* Install using the [instructions](https://musescore.org/en/handbook/3/plugins#installation) in the MuseScore 3.x Handbook, which typically involves copying the QML file to the local MuseScore Plugin directory.
+### 1. Install the Fiati font
 
-* Open MuseScore and navigate to ['Plugins' -> 'Plugin Manager'](https://musescore.org/en/handbook/3/plugins#enable-disable-plugins)
-to enable the plugin. Tick the box against 'fingeringdiagram' and apply with 'OK'.
+This plugin draws the diagrams with the **Fiati** font. Download the latest release from
+https://github.com/eduardomourar/fiati/releases and install the font file in the format you prefer.
 
-* This plugin relies on **Fiati** font being installed, which can be downloaded here: https://github.com/eduardomourar/fiati/releases.
-For Windows 10 users: Make sure to install the font for "All Users" or MuseScore (and thus this plugin) won't have access to it.
+* **MuseScore 3.7 and 4.x need Fiati v0.4.1 or newer.** Fiati v0.301 and older only
+  display in MuseScore 3.6 and older; newer MuseScore versions add the diagrams but show them
+  blank (see [Font](#font)). Remove any older Fiati font before installing the new one.
+* On Windows, right-click the font file and choose **Install for all users**, or
+  MuseScore (and thus this plugin) won't have access to it.
+* Restart MuseScore after installing the font.
+
+### 2. Install the plugin
+
+* Download the latest release zip (or the [repository](https://github.com/eduardomourar/fingering-diagram/archive/main.zip)) and unzip it.
+  The font is not included; install it separately as described above.
+* Copy the `fingeringdiagram` folder (or `fingeringdiagram.qml` and `fingeringdiagram.png`) to your MuseScore plugins folder:
+  * **MuseScore 4:** `Documents/MuseScore4/Plugins` — see the [MuseScore 4 handbook](https://handbook.musescore.org/customization/plugins).
+  * **MuseScore 3:** `Documents/MuseScore3/Plugins` — see the [MuseScore 3 handbook](https://musescore.org/en/handbook/3/plugins#installation).
+* Enable the plugin:
+  * **MuseScore 4:** open **Plugins → Manage plugins**, click **Fingering Diagram** and choose **Enable**.
+  * **MuseScore 3:** open **Plugins → Plugin Manager**, tick **fingeringdiagram** and click **OK**.
+
+### 3. Use it
+
+Select the notes (or nothing, for the whole score) and run **Plugins → Fingering Diagram**
+(in MuseScore 4 it is listed under **Composing/arranging tools**).
+The diagrams are added as fingering elements and can be undone with Ctrl+Z / Cmd+Z.
+
+## Font
+
+Fiati v0.301 and older build each diagram by stacking glyphs that all have an advance width of 0.
+MuseScore 3.7 and 4.x skip zero-width glyphs, so with those versions of the font the diagrams are blank.
+
+When the plugin detects such a font on MuseScore 3.7 or newer, it still adds the diagrams
+and then explains how to replace the font. Once the new font is installed and MuseScore is
+restarted, the diagrams already in the score appear.
 
 ## Known issues
 
@@ -35,13 +65,10 @@ Image exported from the [sample MuseScore file](./sample.mscx) included in this 
 
 <img src="screenshot.svg" alt="Screenshot" width="700">
 
-## Development
+## Contributing
 
-To help build the proper fingering diagrams, you should consider:
-
-1. Spreadsheet contaning most of current diagrams [here](./fingering.ods)
-2. Use the online Fiati fingering diagram builder (all credits to [Angus Moncrieff](https://github.com/gusmoney)): https://fiati-fingerings-builder.netlify.app/
-
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for how the fingering diagrams are built, how to run the
+tests, and notes on supporting MuseScore 3 and 4 in the same plugin.
 
 ## IMPORTANT
 NO WARRANTY

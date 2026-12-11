@@ -1,6 +1,9 @@
-# End-to-end tests against a headless MuseScore 3.6.2 (x86_64; emulated on arm64 hosts).
+# End-to-end tests against a headless MuseScore:
+#   e2e             MuseScore 3.6.2 (x86_64; emulated on arm64 hosts)
+#   e2e-musescore4  MuseScore Studio 4.7.8 (native x86_64 or arm64)
 #
 #   docker compose run --rm --build e2e
+#   docker compose run --rm --build e2e-musescore4
 services:
   e2e:
     image: fingering-diagram-e2e
@@ -8,6 +11,14 @@ services:
     build:
       context: ../..
       dockerfile: tests/e2e/Dockerfile
+    volumes:
+      - ../..:/src:ro
+    command: python3 /src/tests/e2e/scenarios.py /src
+  e2e-musescore4:
+    image: fingering-diagram-e2e-musescore4
+    build:
+      context: ../..
+      dockerfile: tests/e2e/Dockerfile.musescore4
     volumes:
       - ../..:/src:ro
     command: python3 /src/tests/e2e/scenarios.py /src

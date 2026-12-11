@@ -7,16 +7,35 @@
 //     https://github.com/eduardomourar/fiati
 //
 //  Copyright (c) 2019-2023 Eduardo Rodrigues
+//
+//  Compatible with MuseScore 3.2.1+ and MuseScore 4.x
 //=============================================================================
 import QtQuick 2.8
-import QtQuick.Dialogs 1.1
+import QtQuick.Window 2.2
 import MuseScore 3.0
 
 MuseScore {
-	menuPath: 'Plugins.Fingering Diagram'
-	version: '__VERSION__'
-	description: 'Add instrument fingering diagrams to the score'
+	// MuseScore 4.4+ reads these properties as text before running the plugin,
+	// so they must stay at the top, use double quotes, and fit on one line.
+	// The '//4.4 ' prefix hides 4.x-only properties from MuseScore 3.
+	menuPath: "Plugins.Fingering Diagram"
+	// x-release-please-start-version
+	version: "1.7.3"
+	// x-release-please-end
+	description: "Add instrument fingering diagrams to the score"
 	requiresScore: true
+	//4.4 title: "Fingering Diagram"
+	//4.4 categoryCode: "composing-arranging-tools"
+	//4.4 thumbnailName: "fingeringdiagram.png"
+
+	// MuseScore 4.0 - 4.3 read the properties from the running plugin instead
+	Component.onCompleted: {
+		if (mscoreMajorVersion >= 4) {
+			title = "Fingering Diagram";
+			categoryCode = "composing-arranging-tools";
+			thumbnailName = "fingeringdiagram.png";
+		}
+	}
 
 	/**
 	* Class constructor used to create a new musical part fingering containing its type, range,
@@ -403,8 +422,13 @@ MuseScore {
 		
 		this._getInstrumentId = function() {
 			var part = this.part;
-			var instrumentId = part.instrumentId;
-			if (part && !instrumentId && part.midiProgram && midiMapping.has(midiMapping)) {
+			// MuseScore 4.6+ returns its own id (e.g. 'flute') in instrumentId and
+			// moved the MusicXML sound id (e.g. 'wind.flutes.flute') to musicXmlId
+			var instrumentId = part.musicXmlId || part.instrumentId;
+			if (instrumentAliases[part.instrumentId]) {
+				instrumentId = instrumentAliases[part.instrumentId];
+			}
+			if (part && !instrumentId && part.midiProgram && midiMapping[part.midiProgram]) {
 				instrumentId = midiMapping[part.midiProgram];
 			}
 			if (instrumentId) {
@@ -438,7 +462,7 @@ MuseScore {
 		this.instrumentId = this._getInstrumentId();
 	}
 
-	property variant midiMapping : {
+	property var midiMapping : {
 		56: 'brass.trumpet',
 		59: 'brass.trumpet',
 		57: 'brass.trombone',
@@ -456,45 +480,128 @@ MuseScore {
 		73: 'wind.flutes.flute',
 		74: 'wind.flutes.recorder'
 	};
-	property variant offsetY : 4; // When fingering element not available
-	property variant offsetX : 0.5; // When fingering element not available
-	property variant fontSize : 42;
 
-	MessageDialog {
-		id: fontMissingDialog
-		icon: StandardIcon.Warning
-		standardButtons: StandardButton.Ok
-		title: 'Missing Fiati music font!'
-		text: 'The Fiati music font is not installed on your device.'
-		detailedText:  'You can download the font from here:\n\n' +
-			'https://github.com/eduardomourar/fiati/releases\n\n' +
-			'The Zip file contains the font file you need to install on your device.\n' +
-			'You will also need to restart MuseScore for it to recognize the new font.'
-		onAccepted: {
-			Qt.quit()
-		}
+	// MuseScore 4 gives every xaphoon the same MusicXML id, so tell them apart
+	// by the MuseScore instrument id instead
+	property var instrumentAliases : {
+		'g-xaphoon': 'wind.reed.xaphoon.g',
+		'bb-xaphoon': 'wind.reed.xaphoon.bflat',
+		'd-xaphoon': 'wind.reed.xaphoon.d'
+	};
+	property var offsetY : 4; // When fingering element not available
+	property var offsetX : 0.5; // When fingering element not available
+	property var fontSize : 42;
+	property string fontInstallHelp : 'Download the latest Fiati font from here and install it, ' +
+		'replacing any older Fiati font:\n\n' +
+		'https://github.com/eduardomourar/fiati/releases\n\n' +
+		'MuseScore 3.7 and newer need Fiati v0.4.1 or newer.\n\n' +
+		'On Windows, install the font for all users.\n' +
+		'You will also need to restart MuseScore for it to recognize the new font.';
+
+	/**
+	* Close the plugin. MuseScore 4 provides quit(), while
+	* MuseScore 3 relies on Qt.quit().
+	*/
+	function closePlugin() {
+		(typeof(quit) === 'undefined' ? Qt.quit : quit)();
 	}
 
-	MessageDialog {
-		id: versionDialog
-		icon: StandardIcon.Warning
-		standardButtons: StandardButton.Ok
-		title: 'Unsupported MuseScore version'
-		text: 'This MuseScore version is not supported.'
-		detailedText:  'In order to run this plugin, you need MuseScore version 3.2.1 or higher.'
-		onAccepted: {
-			Qt.quit()
-		}
+	/**
+	* Show a warning window. QtQuick.Dialogs 1.x is not available in MuseScore 4
+	* (Qt 6), so this is built from plain QtQuick types that exist in Qt 5 and 6.
+	*/
+	function showMessage(title, text, detailedText) {
+		messageWindow.title = title;
+		messageText.text = text;
+		messageDetails.text = detailedText || '';
+		messageWindow.show();
+		messageWindow.raise();
+		messageWindow.requestActivate();
 	}
 
-	MessageDialog {
-		id: nothingProcessed
-		icon: StandardIcon.Warning
-		standardButtons: StandardButton.Ok
-		title: 'No valid score found'
-		text: 'The instruments in this project are not supported or not yet fully implemented. Nothing was changed.'
-		onAccepted: {
-			Qt.quit()
+	// Fiati v0.301 and older glyphs have zero advance width, which MuseScore 3.7+
+	// does not draw.
+	TextMetrics {
+		id: fiatiMetrics
+		font.family: 'Fiati'
+		font.pixelSize: 1000
+		text: '\uE000\uE001\uE002\uE003'
+	}
+
+	function hasZeroWidthFiati() {
+		return fiatiMetrics.advanceWidth <= 0;
+	}
+
+	Window {
+		id: messageWindow
+		objectName: 'messageWindow'
+		visible: false
+		// The window has no parent, so the window manager decides where it opens;
+		// keep it on top so it cannot hide behind MuseScore's main window
+		flags: Qt.Dialog | Qt.WindowStaysOnTopHint
+		modality: Qt.ApplicationModal
+		width: 480
+		height: messageColumn.implicitHeight + 32
+		minimumWidth: 320
+		color: '#f5f5f5'
+
+		onClosing: {
+			closePlugin();
+		}
+
+		Column {
+			id: messageColumn
+			x: 16
+			y: 16
+			width: parent.width - 32
+			spacing: 12
+
+			Text {
+				id: messageText
+				objectName: 'messageText'
+				width: parent.width
+				wrapMode: Text.Wrap
+				font.bold: true
+				font.pixelSize: 15
+				color: '#202020'
+			}
+
+			TextEdit {
+				id: messageDetails
+				objectName: 'messageDetails'
+				width: parent.width
+				visible: text.length > 0
+				wrapMode: TextEdit.Wrap
+				readOnly: true
+				selectByMouse: true
+				font.pixelSize: 13
+				color: '#202020'
+			}
+
+			Rectangle {
+				id: okButton
+				objectName: 'okButton'
+				anchors.right: parent.right
+				width: 88
+				height: 32
+				radius: 4
+				color: okArea.pressed ? '#1e5aa0' : '#2c6fbf'
+
+				Text {
+					anchors.centerIn: parent
+					text: 'OK'
+					color: 'white'
+					font.pixelSize: 14
+				}
+
+				MouseArea {
+					id: okArea
+					anchors.fill: parent
+					onClicked: {
+						messageWindow.close();
+					}
+				}
+			}
 		}
 	}
 
@@ -511,15 +618,28 @@ MuseScore {
 		return element;
 	}
 
+	/**
+	* Find the part a staff belongs to. Indexing curScore.parts by staff index
+	* is only correct when every part has exactly one staff.
+	*/
+	function partForStaff(staff) {
+		var track = staff * 4;
+		for (var i = 0; i < curScore.parts.length; i++) {
+			var part = curScore.parts[i];
+			if (part.startTrack <= track && track < part.endTrack) {
+				return part;
+			}
+		}
+		return curScore.parts[staff];
+	}
+
 	function renderFingering() {
-		var fingering = null;
 		var startStaff;
 		var endStaff;
 		var endTick;
 		var fullScore = false;
 		var elementType;
 		var supportFingeringElement = (mscoreVersion >= 30500);
-		var staffChanged = 0;
 		var staffFound = [];
 
 		if (supportFingeringElement) {
@@ -548,12 +668,30 @@ MuseScore {
 			console.log('Selected staves ' + startStaff + ' - ' + endStaff + ' - End position: ' + endTick);
 		}
 
+		// MuseScore 4 needs score changes wrapped in a command (also enables undo)
+		var staffChanged = 0;
+		var ok = false;
+		curScore.startCmd('Add fingering diagrams');
+		try {
+			staffChanged = renderStaves(cursor, startStaff, endStaff, endTick, fullScore, elementType, supportFingeringElement, staffFound);
+			ok = true;
+		} finally {
+			// Roll back instead of committing a half-applied change if rendering failed
+			curScore.endCmd(!ok);
+		}
+		return { staffFound: staffFound, staffChanged: staffChanged };
+	}
+
+	function renderStaves(cursor, startStaff, endStaff, endTick, fullScore, elementType, supportFingeringElement, staffFound) {
+		var fingering = null;
+		var staffChanged = 0;
+
 		// Loop over the selection
 		for (var staff = startStaff; staff <= endStaff; staff++) {
 			// Check for supported instrument parts
-			var part = curScore.parts[staff];
+			var part = partForStaff(staff);
 			fingering = new fingeringConstructor(part);
-			staffFound.push(part.longName + ' (' + part.instrumentId + ')');
+			staffFound.push(part.longName + ' (' + (part.musicXmlId || part.instrumentId) + ')');
 			if (fingering && fingering.instrument) {
 				console.log('Staff ' + staff + ' instrument: ' + fingering.instrumentId);
 				staffChanged += 1;
@@ -626,24 +764,41 @@ MuseScore {
 				cursor.next();
 			} // end while segment
 		} // end for staff
-		if (staffChanged == 0) {
-			nothingProcessed.detailedText = "Found following instruments:\n"+staffFound.join('\n')+"\n\nSupported are only:\n";
-			for (var i in midiMapping) {
-				nothingProcessed.detailedText += midiMapping[i] + "\n";
-			}
-			nothingProcessed.open();
-		}
+		return staffChanged;
 	}
 
 	onRun: {
 		if (mscoreVersion < 30201) {
-			versionDialog.open();
-		} else if (Qt.fontFamilies().indexOf('Fiati') < 0) {
-			fontMissingDialog.open();
-		} else {
-			renderFingering();
+			showMessage('Unsupported MuseScore version',
+				'This MuseScore version is not supported.',
+				'In order to run this plugin, you need MuseScore version 3.2.1 or higher.');
+			return;
+		}
+		if (Qt.fontFamilies().indexOf('Fiati') < 0) {
+			showMessage('Missing Fiati music font!',
+				'The Fiati music font is not installed on your device.',
+				fontInstallHelp);
+			return;
 		}
 
-		Qt.quit();
+		var result = renderFingering();
+		if (result.staffChanged == 0) {
+			var details = 'Found following instruments:\n' + result.staffFound.join('\n') + '\n\nSupported are only:\n';
+			for (var i in midiMapping) {
+				details += midiMapping[i] + '\n';
+			}
+			showMessage('No valid score found',
+				'The instruments in this project are not supported or not yet fully implemented. Nothing was changed.',
+				details);
+			return;
+		}
+		if (mscoreVersion >= 30700 && hasZeroWidthFiati()) {
+			showMessage('Outdated Fiati music font',
+				'Fingering diagrams were added, but your Fiati font is too old for this MuseScore version, so they show up blank.',
+				fontInstallHelp);
+			return;
+		}
+
+		closePlugin();
 	}
 }

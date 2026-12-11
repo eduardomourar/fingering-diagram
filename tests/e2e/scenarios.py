@@ -1,7 +1,10 @@
 """End-to-end scenarios for the Fingering Diagram plugin.
 
-They run inside the tests/e2e Docker image against a headless MuseScore 3.
-MuseScore loads a score, runs the plugin (`-p`) and saves the result, which is checked here.
+They run inside the tests/e2e Docker images against a headless MuseScore:
+MuseScore 3 (tests/e2e/Dockerfile) runs the plugin with `-p`, MuseScore 4
+(tests/e2e/Dockerfile.musescore4, MUSESCORE=4) through its converter with
+`--extension`. Both load a score, run the plugin and save the result, which is
+checked here.
 
 Usage (inside the container): python3 scenarios.py <src-dir>
 where <src-dir> holds fingeringdiagram.qml and sample.mscx.
@@ -15,10 +18,19 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+MUSESCORE = os.environ.get("MUSESCORE", "3")
 APP = "/opt/ms/AppRun"
 FONT = "/usr/local/share/fonts/fiati-regular.otf"
+# Fiati v0.301, whose zero-width glyphs MuseScore 3.7+ does not draw (FONT is v0.4.1).
+ORIGINAL_FONT = "/opt/fiati-original.otf"
+MS4_PLUGIN = os.path.expanduser(
+    "~/Documents/MuseScore4/Plugins/fingeringdiagram/fingeringdiagram.qml"
+)
+MS4_URI = "musescore://extensions/v1/fingeringdiagram/fingeringdiagram.qml"
+MS4_LOG_DIR = os.path.expanduser("~/.local/share/MuseScore/MuseScore4/logs")
 TIMEOUT = 600
 MESSAGE_MARK = "FDTEST-MESSAGE:"
+ROLLBACK_MARK = "FDTEST-ROLLBACK"
 
 failures = []
 
@@ -48,22 +60,40 @@ def count_fingerings(path):
     return sum(len(seq) for seq in fingerings(path).values())
 
 
-def instrumented_plugin(src, dst):
-    """Write a copy of the plugin that logs the title of every message dialog it opens."""
+def inject(code, anchor, addition):
+    """Insert `addition` right after the single occurrence of `anchor`."""
+    assert code.count(anchor) == 1, f"injection point not found: {anchor!r}"
+    return code.replace(anchor, anchor + addition)
+
+
+def instrumented_plugin(src, dst, fail_on_second_staff=False):
+    """Write a copy of the plugin that logs the title of every message window it
+    opens. console.error is the only console level MuseScore 4 writes to its log.
+    With fail_on_second_staff, rendering throws after the first staff got its
+    fingerings, to check that the half-applied command is rolled back."""
     with open(src, encoding="utf-8") as f:
         code = f.read()
-    code, count = re.subn(
-        r"(\w+)\.open\(\);",
-        lambda m: f"console.error('{MESSAGE_MARK}' + {m.group(1)}.title); {m.group(0)}",
+    code = inject(
         code,
+        "\t\tmessageWindow.show();\n",
+        f"\t\tconsole.error('{MESSAGE_MARK}' + messageWindow.title);\n",
     )
-    assert count > 0, "no dialog open() calls found"
+    if fail_on_second_staff:
+        code = inject(
+            code,
+            "\t\t\t\tstaffChanged += 1;\n",
+            f"\t\t\t\tif (staffChanged == 2) {{ console.error('{ROLLBACK_MARK}'); "
+            f"throw new Error('{ROLLBACK_MARK}'); }}\n",
+        )
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
     with open(dst, "w", encoding="utf-8") as f:
         f.write(code)
 
 
 def mscore(args):
-    """Run MuseScore headless; return (exit code, combined console output)."""
+    """Run MuseScore headless; return (exit code, combined console and log output)."""
+    for log in glob.glob(os.path.join(MS4_LOG_DIR, "*.log")):
+        os.remove(log)
     proc = subprocess.run(
         ["xvfb-run", "-a", APP] + args,
         capture_output=True,
@@ -72,24 +102,34 @@ def mscore(args):
         errors="replace",
         timeout=TIMEOUT,
     )
-    return proc.returncode, proc.stdout + proc.stderr
+    output = proc.stdout + proc.stderr
+    for log in glob.glob(os.path.join(MS4_LOG_DIR, "*.log")):
+        with open(log, encoding="utf-8", errors="replace") as f:
+            output += f.read()
+    return proc.returncode, output
 
 
 def run_plugin(plugin_path, score, name):
-    """Run the plugin on a copy of `score`."""
+    """Run the plugin on a copy of `score`. MuseScore 4 treats the folder of an
+    .mscx output as its project folder, so the output gets a folder of its own."""
     workdir = f"/tmp/e2e/{name}"
     shutil.rmtree(workdir, ignore_errors=True)
-    os.makedirs(workdir)
+    os.makedirs(f"{workdir}/out")
     shutil.copy(score, f"{workdir}/in.mscx")
-    out = f"{workdir}/out.mscx"
-    code, output = mscore(["-p", plugin_path, "-o", out, f"{workdir}/in.mscx"])
+    out = f"{workdir}/out/out.mscx"
+    if MUSESCORE == "4":
+        code, output = mscore(["-o", out, f"{workdir}/in.mscx", "--extension", MS4_URI])
+    else:
+        code, output = mscore(["-p", plugin_path, "-o", out, f"{workdir}/in.mscx"])
     messages = re.findall(re.escape(MESSAGE_MARK) + r"(.*)", output)
     qml_errors = [
         line
         for line in output.splitlines()
-        if re.search(r"\.qml:\d+|ReferenceError|TypeError", line)
+        if re.search(
+            r"\.qml:\d+|ReferenceError|TypeError|ExtPluginRunner.*(Failed|error)", line
+        )
     ]
-    return code, out, messages, qml_errors
+    return code, out, messages, qml_errors, output
 
 
 def set_font(path):
@@ -119,7 +159,7 @@ def strip_fingerings(src, dst, transform=None):
 
 def scenario_sample(plugin, sample, fixtures):
     print("Sample score: diagrams match the reference")
-    code, out, messages, errors = run_plugin(
+    code, out, messages, errors, _ = run_plugin(
         plugin, f"{fixtures}/sample-clean.mscx", "sample"
     )
     check("MuseScore exits 0", code == 0, f"exit {code}")
@@ -140,7 +180,7 @@ def scenario_sample(plugin, sample, fixtures):
 
 def scenario_unsupported(plugin, fixtures):
     print("Score without supported instruments: nothing changes, message shown")
-    code, out, messages, errors = run_plugin(
+    code, out, messages, errors, _ = run_plugin(
         plugin, f"{fixtures}/piano.mscx", "unsupported"
     )
     check("MuseScore exits 0", code == 0, f"exit {code}")
@@ -157,7 +197,7 @@ def scenario_font_missing(plugin, fixtures):
     print("Fiati font missing: nothing changes, message shown")
     set_font(None)
     try:
-        code, out, messages, errors = run_plugin(
+        code, out, messages, errors, _ = run_plugin(
             plugin, f"{fixtures}/sample-clean.mscx", "font-missing"
         )
     finally:
@@ -170,6 +210,73 @@ def scenario_font_missing(plugin, fixtures):
         str(messages),
     )
     check("no fingerings added", count_fingerings(out) == 0)
+
+
+def scenario_outdated_font(plugin, fixtures):
+    expect_warning = MUSESCORE == "4"
+    print(
+        "Original (zero-width) Fiati font: diagrams added, "
+        + ("outdated-font warning shown" if expect_warning else "no warning before 3.7")
+    )
+    set_font(ORIGINAL_FONT)
+    try:
+        code, out, messages, errors, _ = run_plugin(
+            plugin, f"{fixtures}/sample-clean.mscx", "font-outdated"
+        )
+    finally:
+        set_font(f"{fixtures}/fiati.otf")
+    check("MuseScore exits 0", code == 0, f"exit {code}")
+    check("no QML/plugin errors", not errors, "; ".join(errors[:3]))
+    expected = ["Outdated Fiati music font"] if expect_warning else []
+    check("expected messages", messages == expected, str(messages))
+    check(
+        "all 380 fingerings added",
+        count_fingerings(out) == 380,
+        str(count_fingerings(out)),
+    )
+
+
+def scenario_rollback(src, plugin, fixtures):
+    print("Rendering fails halfway: the score is left unchanged")
+    instrumented_plugin(src, plugin, fail_on_second_staff=True)
+    try:
+        code, out, _, _, output = run_plugin(
+            plugin, f"{fixtures}/sample-clean.mscx", "rollback"
+        )
+    finally:
+        instrumented_plugin(src, plugin)
+    check("MuseScore exits 0", code == 0, f"exit {code}")
+    check("rendering failed on the second staff", ROLLBACK_MARK in output)
+    check(
+        "no fingerings left in the score",
+        os.path.exists(out) and count_fingerings(out) == 0,
+        str(count_fingerings(out)) if os.path.exists(out) else "no output",
+    )
+
+
+def scenario_g_xaphoon(plugin, fixtures, ms4_output):
+    print("G xaphoon (MuseScore 4 id g-xaphoon): diagrams transposed by 5 semitones")
+    xaphoon = "8"
+
+    def to_g(text):
+        assert '<Instrument id="xaphoon">' in text
+        return text.replace('<Instrument id="xaphoon">', '<Instrument id="g-xaphoon">')
+
+    strip_fingerings(ms4_output, f"{fixtures}/g-xaphoon.mscx", to_g)
+    _, out, _, errors, _ = run_plugin(plugin, f"{fixtures}/g-xaphoon.mscx", "g-xaphoon")
+    check("no QML/plugin errors", not errors, "; ".join(errors[:3]))
+    c_fingering = dict(fingerings(ms4_output)[xaphoon])
+    g_result = fingerings(out)[xaphoon]
+    compared = [
+        (text, c_fingering[str(int(pitch) + 5)])
+        for pitch, text in g_result
+        if str(int(pitch) + 5) in c_fingering
+    ]
+    check(
+        "G xaphoon fingering(p) == C xaphoon fingering(p + 5)",
+        len(compared) > 5 and all(got == want for got, want in compared),
+        f"{sum(got == want for got, want in compared)}/{len(compared)} equal",
+    )
 
 
 def scenario_render(score_with_fingerings):
@@ -207,13 +314,18 @@ def main(src):
         return re.sub(r'<program value="\d+"/>', '<program value="0"/>', text)
 
     strip_fingerings(sample, f"{fixtures}/piano.mscx", to_piano)
-    plugin = "/tmp/e2e/fingeringdiagram.qml"
+    plugin = MS4_PLUGIN if MUSESCORE == "4" else "/tmp/e2e/fingeringdiagram.qml"
     instrumented_plugin(f"{src}/fingeringdiagram.qml", plugin)
 
+    print(f"== MuseScore {MUSESCORE}")
     output = scenario_sample(plugin, sample, fixtures)
     scenario_unsupported(plugin, fixtures)
     scenario_font_missing(plugin, fixtures)
+    scenario_outdated_font(plugin, fixtures)
+    scenario_rollback(f"{src}/fingeringdiagram.qml", plugin, fixtures)
     if output:
+        if MUSESCORE == "4":
+            scenario_g_xaphoon(plugin, fixtures, output)
         scenario_render(output)
 
     print(

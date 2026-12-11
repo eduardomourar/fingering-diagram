@@ -3,16 +3,20 @@
 #
 # The AppImage is x86_64 only and runs under emulation on arm64 hosts.
 # It is unpacked with unsquashfs, which needs neither FUSE nor the AppImage runtime.
+
+# Fiati v0.4 is the installed font. v0.3, whose zero-width glyphs MuseScore 3.7+
+# does not draw, is kept for the outdated-font scenario.
+FROM ghcr.io/eduardomourar/fiati:0.4 AS fiati
+FROM ghcr.io/eduardomourar/fiati:0.3 AS fiati-old
+
 FROM --platform=linux/amd64 ubuntu:20.04 AS extract
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl unzip squashfs-tools python3 >/dev/null
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl squashfs-tools python3 >/dev/null
 RUN set -e; \
     curl -fsSL -o /app.AppImage https://github.com/musescore/MuseScore/releases/download/v3.6.2/MuseScore-3.6.2.548021370-x86_64.AppImage; \
     offset=$(python3 -c "import struct;d=open('/app.AppImage','rb').read(64);sh,=struct.unpack_from('<Q',d,0x28);es,n=struct.unpack_from('<HH',d,0x3A);print(sh+es*n)"); \
     unsquashfs -q -o "$offset" -d /ms /app.AppImage >/dev/null; \
     rm /app.AppImage
-RUN curl -fsSL -o /fiati.zip https://github.com/eduardomourar/fiati/releases/download/v0.301/fiat-v0.301.zip \
-    && unzip -q -j /fiati.zip fiati-regular.otf -d /fiati
 
 FROM --platform=linux/amd64 ubuntu:20.04
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
@@ -24,6 +28,7 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     libasound2 libglib2.0-0 libportaudio2 \
     >/dev/null && rm -rf /var/lib/apt/lists/*
 COPY --from=extract /ms /opt/ms
-COPY --from=extract /fiati/fiati-regular.otf /usr/local/share/fonts/fiati-regular.otf
+COPY --from=fiati /fiati-regular.otf /usr/local/share/fonts/fiati-regular.otf
+COPY --from=fiati-old /fiati-regular.otf /opt/fiati-original.otf
 RUN fc-cache -f
 WORKDIR /work
