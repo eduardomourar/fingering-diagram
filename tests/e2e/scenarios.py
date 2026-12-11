@@ -1,8 +1,8 @@
 """End-to-end scenarios for the Fingering Diagram plugin.
 
 They run inside the tests/e2e Docker images against a headless MuseScore:
-MuseScore 3 (tests/e2e/Dockerfile) runs the plugin with `-p`, MuseScore 4
-(tests/e2e/Dockerfile.musescore4, MUSESCORE=4) through its converter with
+MuseScore 3 (tests/e2e/Dockerfile.legacy) runs the plugin with `-p`, MuseScore 4
+(tests/e2e/Dockerfile, MUSESCORE=4) through its converter with
 `--extension`. Both load a score, run the plugin and save the result, which is
 checked here.
 

@@ -9,7 +9,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  update-copyright:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update copyright year
+        run: ./scripts/update-copyright.sh
+      - name: Commit if changed
+        run: |
+          if ! git diff --quiet -- fingeringdiagram.qml LICENSE; then
+            git config user.name 'github-actions[bot]'
+            git config user.email 'github-actions[bot]@users.noreply.github.com'
+            git commit -am 'chore: update copyright year'
+            git push
+          fi
+
   publish:
+    needs: [update-copyright]
     runs-on: ubuntu-latest
     permissions:
       contents: write

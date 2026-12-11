@@ -15,8 +15,8 @@ the warning messages appear when they should, a run that fails halfway leaves th
 and every diagram is drawn in an SVG export. CI runs both on every pull request.
 
 ```sh
-docker compose -f tests/e2e/compose.yaml run --rm --build e2e             # MuseScore 3.6.2 (x86_64; emulated on ARM hosts, slower)
-docker compose -f tests/e2e/compose.yaml run --rm --build e2e-musescore4  # MuseScore Studio 4.7.8
+docker compose -f tests/e2e/compose.yaml run --rm --build e2e         # MuseScore Studio 4.7.8
+docker compose -f tests/e2e/compose.yaml run --rm --build e2e-legacy  # MuseScore 3.6.2 (x86_64; emulated on ARM hosts, slower)
 ```
 
 ## Writing for MuseScore 3 and 4
