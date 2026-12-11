@@ -6,7 +6,7 @@
 //  Requires Fiati music font that can found here:
 //     https://github.com/eduardomourar/fiati
 //
-//  Copyright (c) 2019-2023 Eduardo Rodrigues
+//  Copyright (c) 2019-2026 Eduardo Rodrigues
 //
 //  Compatible with MuseScore 3.2.1+ and MuseScore 4.x
 //=============================================================================
