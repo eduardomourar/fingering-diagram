@@ -20,7 +20,7 @@ MuseScore {
 	// The '//4.4 ' prefix hides 4.x-only properties from MuseScore 3.
 	menuPath: "Plugins.Fingering Diagram"
 	// x-release-please-start-version
-	version: "1.7.3"
+	version: "1.8.0"
 	// x-release-please-end
 	description: "Add instrument fingering diagrams to the score"
 	requiresScore: true

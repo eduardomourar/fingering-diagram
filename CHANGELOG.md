@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.8.0](https://github.com/eduardomourar/fingering-diagram/compare/v1.7.3...v1.8.0) (2026-12-11)
+
+
+### Features
+
+* add plugin manager title, category and thumbnail for MuseScore 4 ([cd8cf92](https://github.com/eduardomourar/fingering-diagram/commit/cd8cf9255abe9f6f8f790f4a62566f8113afb198))
+* package the plugin folder with thumbnail and font in the release zip ([cd8cf92](https://github.com/eduardomourar/fingering-diagram/commit/cd8cf9255abe9f6f8f790f4a62566f8113afb198))
+* ship a patched Fiati font that displays in MuseScore 3.7 and 4.x ([cd8cf92](https://github.com/eduardomourar/fingering-diagram/commit/cd8cf9255abe9f6f8f790f4a62566f8113afb198))
+* support MuseScore 4 ([cd8cf92](https://github.com/eduardomourar/fingering-diagram/commit/cd8cf9255abe9f6f8f790f4a62566f8113afb198))
+* warn when the original Fiati font is detected on MuseScore 3.7 or newer ([cd8cf92](https://github.com/eduardomourar/fingering-diagram/commit/cd8cf9255abe9f6f8f790f4a62566f8113afb198))
+
+
+### Bug Fixes
+
+* fall back to the MIDI program when a part has no instrument id ([cd8cf92](https://github.com/eduardomourar/fingering-diagram/commit/cd8cf9255abe9f6f8f790f4a62566f8113afb198))
+* give G, B♭ and D xaphoons their own fingerings in MuseScore 4 ([cd8cf92](https://github.com/eduardomourar/fingering-diagram/commit/cd8cf9255abe9f6f8f790f4a62566f8113afb198))
+* make the plugin's score changes a single undo step in MuseScore 4 ([cd8cf92](https://github.com/eduardomourar/fingering-diagram/commit/cd8cf9255abe9f6f8f790f4a62566f8113afb198))
+* match staves to the right instrument when a part has more than one staff ([cd8cf92](https://github.com/eduardomourar/fingering-diagram/commit/cd8cf9255abe9f6f8f790f4a62566f8113afb198))
+
 ## [1.7.3](https://github.com/eduardomourar/fingering-diagram/compare/v1.7.2...v1.7.3) (2023-04-01)
 
 
