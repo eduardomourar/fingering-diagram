@@ -21,8 +21,7 @@ import xml.etree.ElementTree as ET
 MUSESCORE = os.environ.get("MUSESCORE", "3")
 APP = "/opt/ms/AppRun"
 FONT = "/usr/local/share/fonts/fiati-regular.otf"
-# The original Fiati v0.301 font, whose zero-width glyphs MuseScore 3.7+ does not draw.
-# The MuseScore 3 image installs it as FONT; the MuseScore 4 image keeps a copy here.
+# Fiati v0.301, whose zero-width glyphs MuseScore 3.7+ does not draw (FONT is v0.4.1).
 ORIGINAL_FONT = "/opt/fiati-original.otf"
 MS4_PLUGIN = os.path.expanduser(
     "~/Documents/MuseScore4/Plugins/fingeringdiagram/fingeringdiagram.qml"
@@ -219,10 +218,7 @@ def scenario_outdated_font(plugin, fixtures):
         "Original (zero-width) Fiati font: diagrams added, "
         + ("outdated-font warning shown" if expect_warning else "no warning before 3.7")
     )
-    original = (
-        ORIGINAL_FONT if os.path.exists(ORIGINAL_FONT) else f"{fixtures}/fiati.otf"
-    )
-    set_font(original)
+    set_font(ORIGINAL_FONT)
     try:
         code, out, messages, errors, _ = run_plugin(
             plugin, f"{fixtures}/sample-clean.mscx", "font-outdated"

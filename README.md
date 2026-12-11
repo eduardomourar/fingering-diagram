@@ -22,7 +22,7 @@ This is a plugin that automatically adds fingering diagram/chart for different m
 This plugin draws the diagrams with the **Fiati** font. Download the latest release from
 https://github.com/eduardomourar/fiati/releases and install the font file in the format you prefer.
 
-* **MuseScore 3.7 and 4.x need a Fiati release newer than v0.301.** Fiati v0.301 and older only
+* **MuseScore 3.7 and 4.x need Fiati v0.4.1 or newer.** Fiati v0.301 and older only
   display in MuseScore 3.6 and older; newer MuseScore versions add the diagrams but show them
   blank (see [Font](#font)). Remove any older Fiati font before installing the new one.
 * On Windows, right-click the font file and choose **Install for all users**, or

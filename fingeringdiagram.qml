@@ -494,7 +494,7 @@ MuseScore {
 	property string fontInstallHelp : 'Download the latest Fiati font from here and install it, ' +
 		'replacing any older Fiati font:\n\n' +
 		'https://github.com/eduardomourar/fiati/releases\n\n' +
-		'MuseScore 3.7 and newer need a Fiati release newer than v0.301.\n\n' +
+		'MuseScore 3.7 and newer need Fiati v0.4.1 or newer.\n\n' +
 		'On Windows, install the font for all users.\n' +
 		'You will also need to restart MuseScore for it to recognize the new font.';
 
